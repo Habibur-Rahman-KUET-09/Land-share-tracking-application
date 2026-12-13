@@ -4,16 +4,23 @@
 
 Each shot: the phone screen (a stretch of a recording between two marks,
 sped up when asked, held on its last frame while the words still need
-time) inside the brand stage, with the step's caption beside it, faded in
-and out; title cards before and after. Out: kistify-tutorial.mp4,
-kistify-promo.mp4, kistify-voiceover-script.md and an .srt for each.
+time) in the brand stage, a ripple wherever a finger tapped, the caption
+sliding in beside it and, in the tutorial, whose phone it is. Shots are cut
+on the music's beat and joined with transitions (a soft wipe when the
+recording changes, a dissolve within one). The music is made by music.py.
+Out: kistify-{promo,tutorial}.mp4, their .srt, the music on its own (.m4a)
+and kistify-voiceover-script.md.
 """
 import json
+import math
 import os
 import subprocess
 import sys
 
 from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import music  # noqa: E402
 
 OUT = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,20 +30,56 @@ SCREEN = json.load(open(f"{OUT}/art/screen.json"))
 WORK = f"{OUT}/work"
 os.makedirs(WORK, exist_ok=True)
 
+STYLE = {
+    # Upbeat, every cut on the beat, a different move each time, whooshes,
+    # and a slow push in on every shot.
+    "promo": dict(bpm=120, beats=1, zoom=True, badges=False, loud=-16,
+                  moves=["smoothleft", "zoomin", "smoothup", "smoothright", "circlecrop", "smoothdown"]),
+    # Calm, under a voice: dissolves within a recording, a wipe between them.
+    "tutorial": dict(bpm=90, beats=1, zoom=False, badges=True, loud=-24, moves=None),
+}
+
 
 def run(args):
-    subprocess.run(args, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    r = subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if r.returncode:
+        sys.exit(f"ffmpeg failed:\n{' '.join(args)}\n{r.stderr[-3000:]}")
 
 
 def frame_png():
     """The stage with a see-through, round-cornered hole where the screen shows."""
     stage = Image.open(f"{OUT}/art/stage.png").convert("RGBA")
     hole = Image.new("L", stage.size, 255)
-    d = ImageDraw.Draw(hole)
     s = SCREEN
-    d.rounded_rectangle([s["x"], s["y"], s["x"] + s["w"] - 1, s["y"] + s["h"] - 1], radius=s["r"], fill=0)
+    ImageDraw.Draw(hole).rounded_rectangle([s["x"], s["y"], s["x"] + s["w"] - 1, s["y"] + s["h"] - 1], radius=s["r"], fill=0)
     stage.putalpha(hole)
     stage.save(f"{WORK}/frame.png")
+
+
+RIPPLE = 120  # px, the ripple pictures' size
+
+
+def ripple_pngs():
+    """A tap: a dot that fades while a ring grows out of it (20 frames)."""
+    os.makedirs(f"{WORK}/ripple", exist_ok=True)
+    k = 4
+    n = 20
+    for i in range(n):
+        p = i / (n - 1)
+        ease = 1 - (1 - p) ** 3
+        im = Image.new("RGBA", (RIPPLE * k, RIPPLE * k), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        c = RIPPLE * k / 2
+        r = (14 + 42 * ease) * k
+        d.ellipse([c - r, c - r, c + r, c + r], outline=(255, 255, 255, int(235 * (1 - p))), width=int(5 * k))
+        if p < 0.6:
+            r2 = 15 * k
+            d.ellipse([c - r2, c - r2, c + r2, c + r2], fill=(20, 110, 90, int(150 * (1 - p / 0.6))), outline=(255, 255, 255, int(220 * (1 - p / 0.6))), width=int(3 * k))
+        im.resize((RIPPLE, RIPPLE), Image.LANCZOS).save(f"{WORK}/ripple/r{i:02d}.png")
+
+
+def scene_meta(name):
+    return json.load(open(f"{OUT}/scenes/{name}/frames.json"))
 
 
 def scene_video(name):
@@ -45,7 +88,7 @@ def scene_video(name):
     if os.path.exists(path):
         return path
     d = f"{OUT}/scenes/{name}"
-    meta = json.load(open(f"{d}/frames.json"))
+    meta = scene_meta(name)
     frames, end = meta["frames"], meta["marks"]["end"]
     lines = ["ffconcat version 1.0"]
     for i, f in enumerate(frames):
@@ -59,47 +102,72 @@ def scene_video(name):
     return path
 
 
-def marks(name):
-    return json.load(open(f"{OUT}/scenes/{name}/frames.json"))["marks"]
-
-
 def say_time(text):
     """About how long the line takes to say, at an easy pace."""
     return len(text.split()) / 2.1 + 1.0
 
 
-def shot(kind, i, s):
+def push_in(n):
+    """A slow zoom towards the centre over n frames (drawn at 4K so it glides)."""
+    return (f",scale=3840:2160,zoompan=z='1+0.035*on/{n}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2'"
+            f":d=1:s=1920x1080:fps={FPS}")
+
+
+def shot(kind, i, s, length, T):
+    """Renders shot i, `length` seconds long, its first T seconds under the
+    transition in."""
+    st = STYLE[kind]
     out = f"{WORK}/{kind}-{i:02d}.mp4"
-    words = say_time(s["vo"])
+    n = int(round(length * FPS))
     if s.get("card"):
-        dur = max(words, 3.5)
-        n = int(dur * FPS)
-        # A slow push in, so a card that stays up a while isn't a still.
         run(["ffmpeg", "-y", "-i", f"{OUT}/art/card-{s['card']}.png",
-             "-vf", f"scale=3840:2160,zoompan=z='1+0.06*on/{n}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={n}:s=1920x1080:fps={FPS},"
-                    f"format=yuv420p,fade=t=in:st=0:d=0.4,fade=t=out:st={dur - 0.4:.2f}:d=0.4",
-             "-c:v", "libx264", "-crf", "18", "-r", str(FPS), out])
-        return out, dur
-    m = marks(s["scene"])
+             "-vf", f"scale=3840:2160,zoompan=z='1+0.06*on/{n}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={n}:s=1920x1080:fps={FPS},format=yuv420p",
+             "-frames:v", str(n), "-c:v", "libx264", "-crf", "17", out])
+        return out
+    meta = scene_meta(s["scene"])
+    m = meta["marks"]
     a, b, sp = m[s["from"]], m[s["to"]], s.get("speed", 1.0)
     clip = (b - a) / sp
-    dur = max(clip, words)
     x, y, w, h = SCREEN["x"], SCREEN["y"], SCREEN["w"], SCREEN["h"]
-    fc = (f"[0:v]trim=start={a:.3f}:end={b:.3f},setpts=(PTS-STARTPTS)/{sp},scale={w}:{h},"
-          f"tpad=stop_mode=clone:stop_duration={dur - clip + 0.1:.2f}[ph];"
-          f"color=c=black:s=1920x1080:r={FPS}:d={dur:.2f}[base];"
-          f"[base][ph]overlay={x}:{y}:shortest=1[v1];[v1][1:v]overlay=0:0[v2];[v2][2:v]overlay=0:0,"
-          f"fade=t=in:st=0:d=0.3,fade=t=out:st={dur - 0.3:.2f}:d=0.3,format=yuv420p[v]")
-    run(["ffmpeg", "-y", "-i", scene_video(s["scene"]), "-loop", "1", "-i", f"{WORK}/frame.png", "-loop", "1", "-i",
-         f"{OUT}/art/cap-{kind}-{i}.png", "-filter_complex", fc, "-map", "[v]", "-t", f"{dur:.2f}", "-r", str(FPS),
-         "-c:v", "libx264", "-crf", "18", out])
-    return out, dur
+    vw, vh = meta.get("viewport", {"width": 412, "height": 892}).values()
+    inputs = ["-i", scene_video(s["scene"]), "-loop", "1", "-i", f"{WORK}/frame.png", "-loop", "1", "-i", f"{OUT}/art/cap-{kind}-{i}.png"]
+    fc = [f"[0:v]trim=start={a:.3f}:end={b:.3f},setpts=(PTS-STARTPTS)/{sp},scale={w}:{h},"
+          f"tpad=stop_mode=clone:stop_duration={length - clip + 0.2:.2f}[ph]",
+          f"color=c=black:s=1920x1080:r={FPS}:d={length:.3f}[base]",
+          "[base][ph]overlay={x}:{y}:shortest=1[v0]".format(x=x, y=y)]
+    cur = "v0"
+    taps = [t for t in meta.get("taps", []) if a - 0.15 <= t["t"] <= b]
+    if taps:
+        inputs += ["-framerate", str(FPS), "-i", f"{WORK}/ripple/r%02d.png"]
+        ri = 3
+        fc.append(f"[{ri}:v]format=rgba,split={len(taps)}" + "".join(f"[r{j}]" for j in range(len(taps))))
+        for j, t in enumerate(taps):
+            ts = max(0.0, (t["t"] - a) / sp - 0.05)
+            px = x + t["x"] * w / vw - RIPPLE / 2
+            py = y + t["y"] * h / vh - RIPPLE / 2
+            fc.append(f"[r{j}]setpts=PTS-STARTPTS+{ts:.3f}/TB[rs{j}]")
+            fc.append(f"[{cur}][rs{j}]overlay={px:.0f}:{py:.0f}:eof_action=pass[t{j}]")
+            cur = f"t{j}"
+    fc.append(f"[{cur}][1:v]overlay=0:0[v1]")
+    cur = "v1"
+    if st["badges"] and s["scene"] in TL.get("badges", {}):
+        inputs += ["-loop", "1", "-i", f"{OUT}/art/badge-{s['scene']}.png"]
+        bi = inputs.count("-i") - 1
+        fc.append(f"[{bi}:v]format=rgba[bd];[{cur}][bd]overlay=0:0[vb]")
+        cur = "vb"
+    c0 = T * 0.55
+    fc.append(f"[2:v]format=rgba,fade=t=in:st={c0:.2f}:d=0.45:alpha=1[cp]")
+    fc.append(f"[{cur}][cp]overlay=x='90*pow(1-min(max((t-{c0:.2f})/0.55\\,0)\\,1)\\,3)':y=0" +
+              (push_in(n) if st["zoom"] else "") + ",format=yuv420p[v]")
+    run(["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]", "-frames:v", str(n), "-r", str(FPS),
+         "-c:v", "libx264", "-crf", "17", out])
+    return out
 
 
 def stamp(t, srt=False):
-    m, s = divmod(t, 60)
+    m, s = divmod(max(t, 0), 60)
     if srt:
-        return f"00:{int(m):02d}:{int(s):02d},{int((s % 1) * 1000):03d}"
+        return f"00:{int(m):02d}:{int(s):02d},{int(round((s % 1) * 1000)) % 1000:03d}"
     return f"{int(m)}:{int(s):02d}"
 
 
@@ -107,26 +175,79 @@ def bn(s):
     return "".join("০১২৩৪৫৬৭৮৯"[int(c)] if c.isdigit() else c for c in s)
 
 
+def move(kind, shots, k):
+    """The transition into shot k."""
+    prev, cur = shots[k - 1], shots[k]
+    if prev.get("card") == "intro":
+        return "circleopen"
+    if cur.get("card") == "outro":
+        return "fadewhite" if kind == "promo" else "fade"
+    moves = STYLE[kind]["moves"]
+    if moves:
+        return moves[(k - 2) % len(moves)]
+    return "fade" if prev.get("scene") == cur.get("scene") else "smoothleft"
+
+
 def build(kind):
-    parts, t, rows = [], 0.0, []
-    for i, s in enumerate(TL[kind]):
-        path, dur = shot(kind, i, s)
-        parts.append(path)
-        rows.append((t, t + dur, s))
-        t += dur
-    open(f"{WORK}/{kind}.txt", "w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in parts))
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", f"{WORK}/{kind}.txt", "-f", "lavfi", "-i",
-         "anullsrc=channel_layout=stereo:sample_rate=48000", "-shortest", "-c:v", "libx264", "-crf", "20",
-         "-preset", "slow", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
-         f"{OUT}/kistify-{kind}.mp4"])
+    st = STYLE[kind]
+    beat = 60 / st["bpm"]
+    T = beat * st["beats"]
+    shots = TL[kind]
+    # How long each shot stays fully on screen: what the clip and the words
+    # need, rounded up to whole beats so every cut lands on one.
+    need = []
+    for s in shots:
+        if s.get("card"):
+            want = max(say_time(s["vo"]), 3.5)
+        else:
+            m = scene_meta(s["scene"])["marks"]
+            want = max((m[s["to"]] - m[s["from"]]) / s.get("speed", 1.0), say_time(s["vo"]))
+        need.append(math.ceil(want / beat - 1e-6) * beat)
+    lengths = [nd + (T if k < len(shots) - 1 else 0) for k, nd in enumerate(need)]
+    offsets = [0.0]
+    for k in range(1, len(shots)):
+        offsets.append(offsets[-1] + lengths[k - 1] - T)
+    total = offsets[-1] + lengths[-1]
+
+    parts = [shot(kind, k, s, lengths[k], T if k else 0) for k, s in enumerate(shots)]
+
+    cuts = [offsets[k] + T / 2 for k in range(1, len(shots))]
+    wav = f"{WORK}/{kind}-music.wav"
+    music.make(wav, total, st["bpm"], kind, start=cuts[0] - T / 2, outro=cuts[-1] - T / 2,
+               whooshes=cuts[1:-1] if kind == "promo" else ())
+    norm = f"loudnorm=I={st['loud']}:TP=-1.5:LRA=11"
+    run(["ffmpeg", "-y", "-i", wav, "-af", norm, "-c:a", "aac", "-b:a", "192k", f"{OUT}/kistify-{kind}-music.m4a"])
+
+    inputs = []
+    for p in parts:
+        inputs += ["-i", p]
+    inputs += ["-i", wav]
+    fc, cur = [], "0:v"
+    for k in range(1, len(parts)):
+        fc.append(f"[{cur}][{k}:v]xfade=transition={move(kind, shots, k)}:duration={T:.4f}:offset={offsets[k]:.4f}[x{k}]")
+        cur = f"x{k}"
+    fc.append(f"[{cur}]fade=t=in:st=0:d=0.5,fade=t=out:st={total - 0.8:.3f}:d=0.8,format=yuv420p[v]")
+    fc.append(f"[{len(parts)}:a]{norm},afade=t=out:st={total - 1.2:.3f}:d=1.2[a]")
+    run(["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}",
+         "-c:v", "libx264", "-crf", "19", "-preset", "slow", "-pix_fmt", "yuv420p", "-r", str(FPS),
+         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", f"{OUT}/kistify-{kind}.mp4"])
+
+    # When each line is said: from the middle of the transition in to the
+    # middle of the one out.
+    rows = []
+    for k, s in enumerate(shots):
+        a = offsets[k] + (T / 2 if k else 0)
+        b = offsets[k + 1] + T / 2 if k + 1 < len(shots) else total
+        rows.append((a, b, s))
     with open(f"{OUT}/kistify-{kind}.srt", "w", encoding="utf-8") as f:
         for n, (a, b, s) in enumerate(rows, 1):
             f.write(f"{n}\n{stamp(a, True)} --> {stamp(b, True)}\n{s['vo']}\n\n")
-    print(kind, f"{t:.1f}s,", len(parts), "shots")
-    return rows, t
+    print(kind, f"{total:.1f}s,", len(parts), "shots")
+    return rows, total
 
 
 frame_png()
+ripple_pngs()
 videos = {k: build(k) for k in ("promo", "tutorial")}
 
 names = {"promo": "ছোট promo ভিডিও", "tutorial": "পুরো টিউটোরিয়াল"}
@@ -134,6 +255,7 @@ with open(f"{OUT}/kistify-voiceover-script.md", "w", encoding="utf-8") as f:
     f.write("# Kistify ভিডিওর বাংলা ভয়েসওভার স্ক্রিপ্ট\n\n")
     f.write("প্রতিটা লাইন ভিডিওর পাশে লেখা সময়ে শুরু করুন। সময়গুলো স্বাভাবিক গতিতে পড়ার হিসাবে রাখা; একটু আগে শেষ হলে সমস্যা নেই, পরের লাইন তার সময়েই শুরু করুন।\n\n")
     f.write("**রেকর্ডিংয়ের টিপস:** শান্ত ঘরে, মোবাইল মুখ থেকে এক হাত দূরে রেখে রেকর্ড করুন। হাসিমুখে, আলাপের মতো করে বলুন। পুরোটা একবারে না বলে লাইন ধরে ধরে রেকর্ড করলে ভুল ঠিক করা সহজ। শেষে CapCut বা InShot-এ ভিডিওর সাথে কণ্ঠ মিলিয়ে নিন।\n\n")
+    f.write("**মিউজিক:** ভিডিওতে ব্যাকগ্রাউন্ড মিউজিক দেওয়া আছে। কণ্ঠ বসানোর সময় ভিডিওর নিজের আওয়াজ promo-তে ৩০–৪০%, টিউটোরিয়ালে ৬০–৭০% রাখুন, যেন কথা পরিষ্কার শোনা যায়। শুধু মিউজিক আলাদা লাগলে `kistify-promo-music.m4a` আর `kistify-tutorial-music.m4a` আছে।\n\n")
     for kind in ("promo", "tutorial"):
         rows, total = videos[kind]
         f.write(f"## {names[kind]} (`kistify-{kind}.mp4`, মোট {bn(stamp(total))} মিনিট)\n\n")

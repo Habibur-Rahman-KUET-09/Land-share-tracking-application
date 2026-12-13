@@ -4,7 +4,7 @@
 // pictures. compose.py turns it all into the two videos.
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { seed, PASSWORD } from './seed.mjs';
-import { serve, openApp, tap, typeInto, PHONE } from './lib.mjs';
+import { serve, openApp, tap, typeInto, PHONE, onTap } from './lib.mjs';
 import { chromium } from 'playwright';
 
 const out = process.argv[2] || 'demo-out';
@@ -12,13 +12,15 @@ await mkdir(`${out}/scenes`, { recursive: true });
 await seed();
 const server = await serve(process.argv[3] || '../../build/web');
 
-/** Frames as they change, with the time each arrived; marks on the same clock. */
+/** Frames as they change, with the time each arrived; marks and taps on the same clock. */
 async function capture(page, dir) {
   await mkdir(dir, { recursive: true });
   const cdp = await page.context().newCDPSession(page);
   const frames = [];
   const marks = {};
+  const taps = [];
   const t0 = Date.now();
+  onTap.fn = (x, y) => taps.push({ t: (Date.now() - t0) / 1000, x: Math.round(x), y: Math.round(y) });
   cdp.on('Page.screencastFrame', async (f) => {
     const name = `f${String(frames.length + 1).padStart(5, '0')}.jpg`;
     frames.push({ file: name, t: (Date.now() - t0) / 1000 });
@@ -32,7 +34,7 @@ async function capture(page, dir) {
       marks.end = (Date.now() - t0) / 1000;
       await cdp.send('Page.stopScreencast').catch(() => {});
       await new Promise((r) => setTimeout(r, 500));
-      await writeFile(`${dir}/frames.json`, JSON.stringify({ frames, marks }, null, 1));
+      await writeFile(`${dir}/frames.json`, JSON.stringify({ frames, marks, taps, viewport: PHONE }, null, 1));
     },
   };
 }
@@ -246,6 +248,11 @@ for (const kind of ['tutorial', 'promo']) {
     const step = kind === 'tutorial' ? `<div style="font-size:30px;color:#ffe9b0;font-weight:700;margin-bottom:14px">ধাপ ${String(timeline[kind].slice(0, i + 1).filter((x) => !x.card).length).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d])}</div>` : '';
     await shot(`<div style="position:absolute;left:820px;top:380px;width:1000px;color:#fff">${step}<div style="font-size:66px;font-weight:700;line-height:1.25;text-shadow:0 4px 18px rgba(0,0,0,.25)">${s.cap}</div></div>`, `cap-${kind}-${i}.png`, true);
   }
+}
+// Whose phone it is, a chip above the tutorial's captions.
+for (const [name, text] of Object.entries(timeline.badges)) {
+  await shot(`<div style="position:absolute;left:820px;top:286px;display:flex;align-items:center;gap:14px;padding:12px 26px 12px 16px;border-radius:40px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.35);color:#fff;font-size:30px;font-weight:700">
+    <span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:#ffd36b;box-shadow:0 0 0 6px rgba(255,211,107,.3)"></span>${text}</div>`, `badge-${name}.png`, true);
 }
 // Title and closing cards.
 for (const [name, line] of [['intro', 'বন্ধুরা মিলে কিস্তি, সমিতি, সঞ্চয়: সব হিসাব এক অ্যাপে'], ['outro', 'স্বচ্ছ হিসাব, নিশ্চিন্ত সম্পর্ক']]) {

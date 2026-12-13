@@ -47,7 +47,7 @@ jobs:
       - name: Cut the videos and write the voiceover script
         if: inputs.stage == 'record'
         run: |
-          pip install --quiet pillow
+          pip install --quiet pillow numpy
           python3 tool/demo/compose.py demo-out
       # Also on a prerelease (tag demo-output), replaced each run: easier to
       # fetch than an artifact.
@@ -59,7 +59,7 @@ jobs:
           cd demo-out && zip -q -r ../demo-${{ inputs.stage }}.zip . -x 'work/*' -x 'scenes/*.jpg' && cd ..
           gh release view demo-output > /dev/null 2>&1 || gh release create demo-output --prerelease --title "Demo video output" --notes "Made by the Demo video workflow; replaced on each run."
           gh release upload demo-output demo-${{ inputs.stage }}.zip --clobber
-          if ls demo-out/*.mp4 > /dev/null 2>&1; then gh release upload demo-output demo-out/*.mp4 demo-out/*.md demo-out/*.srt --clobber; fi
+          if ls demo-out/*.mp4 > /dev/null 2>&1; then gh release upload demo-output demo-out/*.mp4 demo-out/*.m4a demo-out/*.md demo-out/*.srt --clobber; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

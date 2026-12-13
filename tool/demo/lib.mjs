@@ -70,11 +70,15 @@ export async function find(page, re, { role, last } = {}) {
   return hit ? { x: hit.x + hit.w / 2, y: hit.y + hit.h / 2, hit } : null;
 }
 
+/** Set `onTap.fn` to hear of every tap (where, in page pixels). */
+export const onTap = { fn: null };
+
 export async function tap(page, re, opts = {}) {
   for (let i = 0; i < (opts.tries ?? 20); i++) {
     const f = await find(page, re, opts);
     if (f) {
       await page.mouse.move(f.x, f.y, { steps: 8 });
+      onTap.fn?.(f.x, f.y);
       await page.mouse.click(f.x, f.y);
       return f.hit;
     }
