@@ -149,21 +149,31 @@ try {
     await pause(page, 1);
     await tap(page, /^সংরক্ষণ করুন$/, { role: 'button' });
     await pause(page, 3);
+    await tap(page, /সবার হিসাব/, { role: 'tab' });
+    await pause(page, 1.5);
+    mark('transparency');
+    await pause(page, 3);
+    await scroll(page, 300, 2);
+    await pause(page, 1.5);
+  });
+
+  // Reports and the activity log are for the creator and admins only; the
+  // admin looks after the collector's work, so the log shows it.
+  await scene('admin', 'karim@demo.kistify', async (page, mark) => {
+    await tap(page, /পূর্বাচল/);
+    await pause(page, 2);
     await tap(page, /^রিপোর্ট$/, { role: 'tab' });
     await pause(page, 1.5);
     mark('reports');
     await pause(page, 2);
     await scroll(page, 300, 1);
-    await pause(page, 1);
-    await tap(page, /সবার হিসাব/, { role: 'tab' });
     await pause(page, 1.5);
-    mark('transparency');
-    await pause(page, 3);
     await tap(page, /অ্যাক্টিভিটি লগ/, { role: 'tab' });
     await pause(page, 1.5);
     mark('log');
     await pause(page, 2);
     await scroll(page, 300, 2);
+    await pause(page, 1);
   });
 } finally {
   server.close();
