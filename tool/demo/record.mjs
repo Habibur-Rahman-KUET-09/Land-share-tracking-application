@@ -175,6 +175,39 @@ try {
     await scroll(page, 300, 2);
     await pause(page, 1);
   });
+
+  await scene('savings', 'karim@demo.kistify', async (page, mark) => {
+    await tap(page, /অফিস বন্ধুদের সঞ্চয়/);
+    await pause(page, 2.5);
+    mark('dashboard');
+    await pause(page, 3);
+    await tap(page, /ব্যাংকে জমা/, { role: 'tab' });
+    await pause(page, 1.5);
+    mark('deposits');
+    await pause(page, 4);
+  });
+
+  await scene('lottery', 'salma@demo.kistify', async (page, mark) => {
+    await tap(page, /শান্তিনগর মহল্লা সমিতি/);
+    await pause(page, 2.5);
+    mark('dashboard');
+    await pause(page, 2);
+    await tap(page, /^লটারি$/, { role: 'tab' });
+    await pause(page, 1.5);
+    mark('lottery');
+    await pause(page, 3);
+    await scroll(page, 300, 1);
+    await pause(page, 1.5);
+    await scroll(page, -300, 1);
+    await tap(page, /^লটারি করুন$/);
+    await pause(page, 1.5);
+    mark('dialog');
+    await pause(page, 2);
+    await tap(page, /^লটারি করুন$/, { last: true });
+    await pause(page, 3);
+    mark('drawn');
+    await pause(page, 3);
+  });
 } finally {
   server.close();
 }

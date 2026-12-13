@@ -63,10 +63,10 @@ export async function labels(page) {
     .filter((o) => (o.label || o.text || o.role || o.tag !== 'flt-semantics') && o.w > 0 && o.h > 0));
 }
 
-/** The centre of the first labelled thing whose label or text matches. */
-export async function find(page, re, { role } = {}) {
+/** The centre of the first (or with `last`, the last) labelled thing whose label or text matches. */
+export async function find(page, re, { role, last } = {}) {
   const all = await labels(page);
-  const hit = all.find((o) => (!role || o.role === role) && (re.test(o.label) || re.test(o.text)));
+  const hit = all[last ? 'findLast' : 'find']((o) => (!role || o.role === role) && (re.test(o.label) || re.test(o.text)));
   return hit ? { x: hit.x + hit.w / 2, y: hit.y + hit.h / 2, hit } : null;
 }
 

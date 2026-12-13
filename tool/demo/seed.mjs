@@ -1,6 +1,6 @@
-// Fills the Firebase emulators (never the real project) with one made-up
-// land group, half a year of monthly payments and builder payments, and a
-// small savings group, so the recorded app looks lived in.
+// Fills the Firebase emulators (never the real project) with made-up
+// groups of all three kinds: a land group with half a year of payments and
+// builder payments, a savings group, and a lottery samity.
 // Run inside `firebase emulators:exec --project demo-kistify`.
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
@@ -97,17 +97,68 @@ async function seed() {
     await g.collection('auditLog').add({ actorId, action, targetType, targetId, details, timestamp: ts(at) });
   }
 
-  // A second, smaller group so the home list is not a single card.
+  // A savings group: four office friends, Tk 5,000 each a month, banked.
   const s = db.collection('groups').doc('savings');
-  const savers = ['karim', 'rahim', 'zakir'];
+  const savers = ['karim', 'rahim', 'salma', 'zakir'];
   await s.set({
-    name: 'অফিস বন্ধুদের সঞ্চয়', groupType: 'savings', landLocation: '', totalLandValue: 300000, totalInstallments: 24,
-    monthlyTotalToBuilder: 15000, dueDayOfMonth: 5, singleManager: false, contributionType: 'equal', createdBy: 'karim',
-    createdAt: ts(monthAgo(3, 1)), memberIds: savers,
+    name: 'অফিস বন্ধুদের সঞ্চয়', groupType: 'savings', landLocation: '', totalLandValue: 480000, totalInstallments: 24,
+    monthlyTotalToBuilder: 20000, dueDayOfMonth: 5, singleManager: false, contributionType: 'equal', createdBy: 'karim',
+    createdAt: ts(monthAgo(4, 1)), memberIds: savers,
   });
   for (const [i, uid] of savers.entries()) {
-    await s.collection('members').doc(uid).set({ role: i === 0 ? 'creator' : i === 1 ? 'collector' : 'member', monthlyAmount: 5000, status: 'active', joinedAt: ts(monthAgo(3, 1)), exitedAt: null });
+    await s.collection('members').doc(uid).set({ role: i === 0 ? 'creator' : i === 1 ? 'collector' : 'member', monthlyAmount: 5000, status: 'active', joinedAt: ts(monthAgo(4, 1)), exitedAt: null });
   }
+  await s.collection('planHistory').add({ totalInstallments: 24, monthlyTotalToBuilder: 20000, dueDayOfMonth: 5, contributionType: 'equal', editedBy: 'karim', editedAt: ts(monthAgo(4, 1)) });
+  for (let back = 3; back >= 0; back--) {
+    const d = monthAgo(back, 1);
+    for (const [i, uid] of savers.entries()) {
+      await s.collection('contributions').add({
+        memberId: uid, month: d.getMonth() + 1, year: d.getFullYear(), amount: 5000, method: i % 2 ? 'bkash' : 'bank', receiptUrl: null,
+        submittedBy: uid, submittedAt: ts(monthAgo(back, 2 + i)), status: 'approved', approvedBy: uid === 'rahim' ? 'karim' : 'rahim',
+        approvedAt: ts(monthAgo(back, 5 + i, 19)), rejectReason: null, cancelledBy: null, cancelledAt: null, cancelReason: null, importedAt: null,
+      });
+    }
+    if (back >= 1) {
+      const paid = monthAgo(back, 9, 12);
+      await s.collection('builderPayments').add({
+        amount: 20000, date: ts(paid), referenceNumber: `DBBL-FDR-${paid.getFullYear()}${String(paid.getMonth() + 1).padStart(2, '0')}`,
+        receiptUrl: null, recordedBy: 'rahim', recordedAt: ts(paid), importedAt: null,
+      });
+    }
+  }
+
+  // A lottery samity: five neighbours, Tk 10,000 each; every month one of
+  // them takes the whole pot. Three have had their turn; this month's draw
+  // is left for the recording.
+  const l = db.collection('groups').doc('somiti');
+  const neighbours = ['salma', 'nasrin', 'rahim', 'karim', 'zakir'];
+  await l.set({
+    name: 'শান্তিনগর মহল্লা সমিতি', groupType: 'lottery', landLocation: '', totalLandValue: 0, totalInstallments: neighbours.length,
+    monthlyTotalToBuilder: 50000, dueDayOfMonth: 1, singleManager: false, contributionType: 'equal', createdBy: 'salma',
+    createdAt: ts(monthAgo(4, 1)), memberIds: neighbours,
+  });
+  for (const [i, uid] of neighbours.entries()) {
+    await l.collection('members').doc(uid).set({ role: i === 0 ? 'creator' : i === 1 ? 'admin' : 'member', monthlyAmount: 10000, status: 'active', joinedAt: ts(monthAgo(4, 1)), exitedAt: null });
+  }
+  await l.collection('planHistory').add({ totalInstallments: neighbours.length, monthlyTotalToBuilder: 50000, dueDayOfMonth: 1, contributionType: 'equal', editedBy: 'salma', editedAt: ts(monthAgo(4, 1)) });
+  const winners = { 3: 'zakir', 2: 'nasrin', 1: 'karim' };
+  for (let back = 3; back >= 0; back--) {
+    const d = monthAgo(back, 1);
+    for (const [i, uid] of neighbours.entries()) {
+      await l.collection('contributions').add({
+        memberId: uid, month: d.getMonth() + 1, year: d.getFullYear(), amount: 10000, method: 'bkash', receiptUrl: null,
+        submittedBy: uid, submittedAt: ts(monthAgo(back, 1, 9 + i)), status: 'approved', approvedBy: uid === 'salma' ? 'nasrin' : 'salma',
+        approvedAt: ts(monthAgo(back, 2, 12 + i)), rejectReason: null, cancelledBy: null, cancelledAt: null, cancelReason: null, importedAt: null,
+      });
+    }
+    if (winners[back]) {
+      await l.collection('lotteryDraws').add({
+        month: d.getMonth() + 1, year: d.getFullYear(), winnerUid: winners[back], collectedAmount: 50000, wasRandom: true,
+        drawnBy: 'salma', drawnAt: ts(monthAgo(back, 3, 20)), note: null,
+      });
+    }
+  }
+
   console.log(`seeded: ${PEOPLE.length} people, ${n} months×members, ${audit.length} log entries`);
 }
 
