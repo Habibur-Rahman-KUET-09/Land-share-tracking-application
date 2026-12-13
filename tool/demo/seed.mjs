@@ -18,6 +18,9 @@ export const PEOPLE = [
   { uid: 'zakir', name: 'জাকির হোসেন', email: 'zakir@demo.kistify', phone: '+8801700000004', role: 'member' },
   { uid: 'nasrin', name: 'নাসরিন আক্তার', email: 'nasrin@demo.kistify', phone: '+8801700000005', role: 'member' },
 ];
+// Someone new, with no group yet: the video starts by making one as her
+// (the free plan lets each person make one group, and the others already have).
+export const NEWCOMER = { uid: 'tania', name: 'তানিয়া রহমান', email: 'tania@demo.kistify', phone: '+8801700000006' };
 
 const ts = (d) => Timestamp.fromDate(d);
 const now = new Date();
@@ -25,7 +28,7 @@ const now = new Date();
 const monthAgo = (back, day = 5, hour = 11) => new Date(now.getFullYear(), now.getMonth() - back, day, hour, 0, 0);
 
 async function seed() {
-  for (const p of PEOPLE) {
+  for (const p of [...PEOPLE, NEWCOMER]) {
     await auth.createUser({ uid: p.uid, email: p.email, password: PASSWORD, displayName: p.name });
     await db.doc(`users/${p.uid}`).set({ name: p.name, phone: p.phone, email: p.email, photoUrl: null, createdAt: ts(monthAgo(7, 1)) });
   }
@@ -96,10 +99,10 @@ async function seed() {
 
   // A second, smaller group so the home list is not a single card.
   const s = db.collection('groups').doc('savings');
-  const savers = ['rahim', 'karim', 'zakir'];
+  const savers = ['karim', 'rahim', 'zakir'];
   await s.set({
     name: 'অফিস বন্ধুদের সঞ্চয়', groupType: 'savings', landLocation: '', totalLandValue: 300000, totalInstallments: 24,
-    monthlyTotalToBuilder: 15000, dueDayOfMonth: 5, singleManager: false, contributionType: 'equal', createdBy: 'rahim',
+    monthlyTotalToBuilder: 15000, dueDayOfMonth: 5, singleManager: false, contributionType: 'equal', createdBy: 'karim',
     createdAt: ts(monthAgo(3, 1)), memberIds: savers,
   });
   for (const [i, uid] of savers.entries()) {
