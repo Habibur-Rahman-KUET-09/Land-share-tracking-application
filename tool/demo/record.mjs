@@ -181,6 +181,9 @@ try {
     await pause(page, 2.5);
     mark('dashboard');
     await pause(page, 3);
+    await scroll(page, 250, 2);
+    await pause(page, 2.5);
+    mark('dashend');
     await tap(page, /ব্যাংকে জমা/, { role: 'tab' });
     await pause(page, 1.5);
     mark('deposits');
