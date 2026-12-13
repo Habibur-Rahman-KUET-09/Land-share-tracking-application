@@ -73,8 +73,11 @@ def shot(kind, i, s):
     words = say_time(s["vo"])
     if s.get("card"):
         dur = max(words, 3.5)
-        run(["ffmpeg", "-y", "-loop", "1", "-t", f"{dur:.2f}", "-i", f"{OUT}/art/card-{s['card']}.png",
-             "-vf", f"fps={FPS},format=yuv420p,fade=t=in:st=0:d=0.4,fade=t=out:st={dur - 0.4:.2f}:d=0.4",
+        n = int(dur * FPS)
+        # A slow push in, so a card that stays up a while isn't a still.
+        run(["ffmpeg", "-y", "-i", f"{OUT}/art/card-{s['card']}.png",
+             "-vf", f"scale=3840:2160,zoompan=z='1+0.06*on/{n}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={n}:s=1920x1080:fps={FPS},"
+                    f"format=yuv420p,fade=t=in:st=0:d=0.4,fade=t=out:st={dur - 0.4:.2f}:d=0.4",
              "-c:v", "libx264", "-crf", "18", "-r", str(FPS), out])
         return out, dur
     m = marks(s["scene"])
