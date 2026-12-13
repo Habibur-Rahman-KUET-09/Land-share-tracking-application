@@ -68,3 +68,7 @@ android/key.properties
 *.jks
 *.keystore
 !android/app/debug.keystore
+
+# Demo video tools (tool/demo)
+tool/demo/node_modules/
+demo-out/

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'config/demo_mode.dart';
 import 'firebase_options.dart';
 import 'l10n/app_strings.dart';
 import 'providers/auth_provider.dart';
@@ -24,6 +25,11 @@ final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kDemoMode) {
+    await startDemoFirebase();
+    runApp(const LandInstallmentApp());
+    return;
+  }
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   } catch (e) {

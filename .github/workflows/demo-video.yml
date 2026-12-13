@@ -1,0 +1,49 @@
+# The demo video: the web build in demo mode (lib/config/demo_mode.dart)
+# against the Firebase emulators filled with made-up people (tool/demo),
+# driven by Playwright, cut and captioned with ffmpeg. Never touches the real
+# Firebase project. Run by hand: stage "probe" saves screenshots of every
+# screen; "record" makes the videos.
+name: Demo video
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: probe or record
+        default: probe
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: flutter pub get
+      - run: flutter build web --release --dart-define=KISTIFY_DEMO=true
+      - name: Tools
+        working-directory: tool/demo
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core > /dev/null
+      - name: Run against the emulators
+        run: |
+          npx --yes firebase-tools@13 emulators:exec --project demo-kistify --only auth,firestore,storage \
+            "cd tool/demo && node ${{ inputs.stage }}.mjs $GITHUB_WORKSPACE/demo-out $GITHUB_WORKSPACE/build/web"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-${{ inputs.stage }}
+          path: demo-out
+          retention-days: 7
