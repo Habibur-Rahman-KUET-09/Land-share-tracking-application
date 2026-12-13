@@ -3,7 +3,7 @@
 // the recording script can be written against what is really there.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { seed, PASSWORD } from './seed.mjs';
-import { serve, openApp, labels, tap, find } from './lib.mjs';
+import { serve, openApp, labels, tap, find, typeInto } from './lib.mjs';
 
 const out = process.argv[2] || 'probe-out';
 await mkdir(out, { recursive: true });
@@ -20,13 +20,11 @@ try {
   await snap('login');
   const boxes = (await labels(page)).filter((o) => o.tag === 'input' || o.role === 'textbox');
   console.log('text fields:', JSON.stringify(boxes));
-  const fields = await page.$$('input');
-  if (fields.length >= 2) {
-    await fields[0].fill('rahim@demo.kistify');
-    await fields[1].fill(PASSWORD);
-  }
+  await typeInto(page, /ইমেইল/, 'rahim@demo.kistify');
+  await typeInto(page, /পাসওয়ার্ড/, PASSWORD);
   await snap('login-filled');
   await tap(page, /লগ ?ইন|login/i, { role: 'button' });
+  await page.waitForTimeout(3000);
   await snap('home');
   await tap(page, /পূর্বাচল/);
   await snap('group');

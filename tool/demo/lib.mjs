@@ -39,6 +39,12 @@ export async function openApp({ video } = {}) {
   const logs = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`${m.type()}: ${m.text()}`.slice(0, 400)); });
   page.on('pageerror', (e) => logs.push('pageerror: ' + e.message.slice(0, 400)));
+  // The Auth emulator's own "emulator mode" banner is not part of the app.
+  await page.addInitScript(() => {
+    const css = '.firebase-emulator-warning{display:none!important}';
+    const add = () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); };
+    if (document.head) add(); else document.addEventListener('DOMContentLoaded', add);
+  });
   await page.goto('http://localhost:5600/');
   await page.waitForSelector('flt-semantics', { timeout: 90000, state: 'attached' });
   await page.waitForTimeout(1500);
@@ -75,4 +81,11 @@ export async function tap(page, re, opts = {}) {
     await page.waitForTimeout(500);
   }
   throw new Error('not found on screen: ' + re);
+}
+
+/** Tap a text field (found by its label), then type into it like a person. */
+export async function typeInto(page, re, text, { delay = 45 } = {}) {
+  await tap(page, re);
+  await page.waitForTimeout(400);
+  await page.keyboard.type(text, { delay });
 }
