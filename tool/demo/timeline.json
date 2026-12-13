@@ -30,7 +30,7 @@
   {"scene": "collector", "from": "builder", "to": "transparency", "speed": 1.8, "cap": "বিল্ডারকে জমার হিসাব", "vo": "বিল্ডারকে দেওয়া প্রতিটা টাকার হিসাব থাকে।"},
   {"scene": "admin", "from": "reports", "to": "end", "speed": 1.8, "cap": "রিপোর্ট আর পুরো স্বচ্ছতা", "vo": "PDF আর Excel রিপোর্ট, আর প্রতিটা কাজের লগ। কিছুই লুকানো নেই।"},
   {"scene": "savings", "from": "dashboard", "to": "dashend", "speed": 1.3, "cap": "সঞ্চয় গ্রুপও", "vo": "বন্ধুদের সঞ্চয় গ্রুপও চালান সহজে।"},
-  {"scene": "lottery", "from": "dialog", "to": "end", "speed": 1.2, "cap": "লটারি সমিতিও", "vo": "আর সমিতির লটারি, এক চাপে, নিরপেক্ষভাবে।"},
+  {"scene": "lottery", "from": "dialog", "to": "end", "speed": 1.8, "cap": "লটারি সমিতিও", "vo": "আর সমিতির লটারি, এক চাপে, নিরপেক্ষভাবে।"},
   {"card": "outro", "cap": "Kistify · কিস্তি রাখুন গুছিয়ে", "vo": "Kistify, কিস্তি রাখুন গুছিয়ে।"}
  ]
 }

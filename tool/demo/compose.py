@@ -34,7 +34,7 @@ STYLE = {
     # Upbeat, every cut on the beat, a different move each time, whooshes,
     # and a slow push in on every shot.
     "promo": dict(bpm=120, beats=1, zoom=True, badges=False, loud=-16,
-                  moves=["smoothleft", "zoomin", "smoothup", "smoothright", "circlecrop", "smoothdown"]),
+                  moves=["smoothleft", "zoomin", "smoothup", "smoothright", "radial", "smoothdown"]),
     # Calm, under a voice: dissolves within a recording, a wipe between them.
     "tutorial": dict(bpm=90, beats=1, zoom=False, badges=True, loud=-24, moves=None),
 }
