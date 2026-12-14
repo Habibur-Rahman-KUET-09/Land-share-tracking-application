@@ -8,8 +8,9 @@ time) in the brand stage, a ripple wherever a finger tapped, the caption
 sliding in beside it and, in the tutorial, whose phone it is. Shots are cut
 on the music's beat and joined with transitions (a soft wipe when the
 recording changes, a dissolve within one). The music is made by music.py.
-Out: kistify-{promo,tutorial}.mp4, their .srt, the music on its own (.m4a)
-and kistify-voiceover-script.md.
+Out: kistify-{promo,tutorial}.mp4, their .srt, the music on its own (.m4a),
+kistify-voiceover-script.md, and kistify-facebook.mp4 (4:5, text-led, for
+the feed, where most watch with the sound off).
 """
 import json
 import math
@@ -26,17 +27,21 @@ OUT = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 FPS = 30
 TL = json.load(open(os.path.join(HERE, "timeline.json"), encoding="utf-8"))
-SCREEN = json.load(open(f"{OUT}/art/screen.json"))
 WORK = f"{OUT}/work"
 os.makedirs(WORK, exist_ok=True)
 
 STYLE = {
     # Upbeat, every cut on the beat, a different move each time, whooshes,
     # and a slow push in on every shot.
-    "promo": dict(bpm=120, beats=1, zoom=True, badges=False, loud=-16,
+    "promo": dict(bpm=120, beats=1, zoom=True, badges=False, loud=-16, size=(1920, 1080), stage="stage", beat_from=1,
                   moves=["smoothleft", "zoomin", "smoothup", "smoothright", "radial", "smoothdown"]),
     # Calm, under a voice: dissolves within a recording, a wipe between them.
-    "tutorial": dict(bpm=90, beats=1, zoom=False, badges=True, loud=-24, moves=None),
+    "tutorial": dict(bpm=90, beats=1, zoom=False, badges=True, loud=-24, size=(1920, 1080), stage="stage", beat_from=1,
+                     moves=None),
+    # The post's story in 4:5: questions slide up, a flash to the answer,
+    # then the features on the beat; the beat starts with the answer.
+    "facebook": dict(bpm=120, beats=1, zoom=True, badges=False, loud=-16, size=(1080, 1350), stage="stage-fb",
+                     beat_from="fb-reveal", moves=["smoothleft", "zoomin", "smoothup", "smoothright", "radial"]),
 }
 
 
@@ -46,14 +51,19 @@ def run(args):
         sys.exit(f"ffmpeg failed:\n{' '.join(args)}\n{r.stderr[-3000:]}")
 
 
-def frame_png():
+def screen(kind):
+    """Where the phone's screen sits on that video's stage."""
+    return json.load(open(f"{OUT}/art/{'screen-fb' if kind == 'facebook' else 'screen'}.json"))
+
+
+def frame_png(kind):
     """The stage with a see-through, round-cornered hole where the screen shows."""
-    stage = Image.open(f"{OUT}/art/stage.png").convert("RGBA")
+    stage = Image.open(f"{OUT}/art/{STYLE[kind]['stage']}.png").convert("RGBA")
     hole = Image.new("L", stage.size, 255)
-    s = SCREEN
+    s = screen(kind)
     ImageDraw.Draw(hole).rounded_rectangle([s["x"], s["y"], s["x"] + s["w"] - 1, s["y"] + s["h"] - 1], radius=s["r"], fill=0)
     stage.putalpha(hole)
-    stage.save(f"{WORK}/frame.png")
+    stage.save(f"{WORK}/frame-{kind}.png")
 
 
 RIPPLE = 120  # px, the ripple pictures' size
@@ -107,33 +117,35 @@ def say_time(text):
     return len(text.split()) / 2.1 + 1.0
 
 
-def push_in(n):
-    """A slow zoom towards the centre over n frames (drawn at 4K so it glides)."""
-    return (f",scale=3840:2160,zoompan=z='1+0.035*on/{n}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2'"
-            f":d=1:s=1920x1080:fps={FPS}")
+def push_in(n, W, H):
+    """A slow zoom towards the centre over n frames (drawn at twice the size so it glides)."""
+    return (f",scale={2 * W}:{2 * H},zoompan=z='1+0.035*on/{n}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2'"
+            f":d=1:s={W}x{H}:fps={FPS}")
 
 
 def shot(kind, i, s, length, T):
     """Renders shot i, `length` seconds long, its first T seconds under the
     transition in."""
     st = STYLE[kind]
+    W, H = st["size"]
     out = f"{WORK}/{kind}-{i:02d}.mp4"
     n = int(round(length * FPS))
     if s.get("card"):
         run(["ffmpeg", "-y", "-i", f"{OUT}/art/card-{s['card']}.png",
-             "-vf", f"scale=3840:2160,zoompan=z='1+0.06*on/{n}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={n}:s=1920x1080:fps={FPS},format=yuv420p",
+             "-vf", f"scale={2 * W}:{2 * H},zoompan=z='1+0.06*on/{n}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={n}:s={W}x{H}:fps={FPS},format=yuv420p",
              "-frames:v", str(n), "-c:v", "libx264", "-crf", "17", out])
         return out
     meta = scene_meta(s["scene"])
     m = meta["marks"]
     a, b, sp = m[s["from"]], m[s["to"]], s.get("speed", 1.0)
     clip = (b - a) / sp
-    x, y, w, h = SCREEN["x"], SCREEN["y"], SCREEN["w"], SCREEN["h"]
+    sc = screen(kind)
+    x, y, w, h = sc["x"], sc["y"], sc["w"], sc["h"]
     vw, vh = meta.get("viewport", {"width": 412, "height": 892}).values()
-    inputs = ["-i", scene_video(s["scene"]), "-loop", "1", "-i", f"{WORK}/frame.png", "-loop", "1", "-i", f"{OUT}/art/cap-{kind}-{i}.png"]
+    inputs = ["-i", scene_video(s["scene"]), "-loop", "1", "-i", f"{WORK}/frame-{kind}.png", "-loop", "1", "-i", f"{OUT}/art/cap-{kind}-{i}.png"]
     fc = [f"[0:v]trim=start={a:.3f}:end={b:.3f},setpts=(PTS-STARTPTS)/{sp},scale={w}:{h},"
           f"tpad=stop_mode=clone:stop_duration={length - clip + 0.2:.2f}[ph]",
-          f"color=c=black:s=1920x1080:r={FPS}:d={length:.3f}[base]",
+          f"color=c=black:s={W}x{H}:r={FPS}:d={length:.3f}[base]",
           "[base][ph]overlay={x}:{y}:shortest=1[v0]".format(x=x, y=y)]
     cur = "v0"
     taps = [t for t in meta.get("taps", []) if a - 0.15 <= t["t"] <= b]
@@ -158,7 +170,7 @@ def shot(kind, i, s, length, T):
     c0 = T * 0.55
     fc.append(f"[2:v]format=rgba,fade=t=in:st={c0:.2f}:d=0.45:alpha=1[cp]")
     fc.append(f"[{cur}][cp]overlay=x='90*pow(1-min(max((t-{c0:.2f})/0.55\\,0)\\,1)\\,3)':y=0" +
-              (push_in(n) if st["zoom"] else "") + ",format=yuv420p[v]")
+              (push_in(n, W, H) if st["zoom"] else "") + ",format=yuv420p[v]")
     run(["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]", "-frames:v", str(n), "-r", str(FPS),
          "-c:v", "libx264", "-crf", "17", out])
     return out
@@ -178,6 +190,15 @@ def bn(s):
 def move(kind, shots, k):
     """The transition into shot k."""
     prev, cur = shots[k - 1], shots[k]
+    if kind == "facebook":
+        if cur.get("layout") == "question":
+            return "slideup"
+        if cur.get("layout") == "reveal":
+            return "fadewhite"
+        if prev.get("layout") == "reveal":
+            return "circleopen"
+        if cur.get("layout") in ("types", "close"):
+            return "smoothup" if cur.get("layout") == "types" else "fade"
     if prev.get("card") == "intro":
         return "circleopen"
     if cur.get("card") == "outro":
@@ -197,11 +218,12 @@ def build(kind):
     # need, rounded up to whole beats so every cut lands on one.
     need = []
     for s in shots:
+        words = s["hold"] if "hold" in s else say_time(s["vo"])
         if s.get("card"):
-            want = max(say_time(s["vo"]), 3.5)
+            want = words if "hold" in s else max(words, 3.5)
         else:
             m = scene_meta(s["scene"])["marks"]
-            want = max((m[s["to"]] - m[s["from"]]) / s.get("speed", 1.0), say_time(s["vo"]))
+            want = max((m[s["to"]] - m[s["from"]]) / s.get("speed", 1.0), words)
         need.append(math.ceil(want / beat - 1e-6) * beat)
     lengths = [nd + (T if k < len(shots) - 1 else 0) for k, nd in enumerate(need)]
     offsets = [0.0]
@@ -212,11 +234,14 @@ def build(kind):
     parts = [shot(kind, k, s, lengths[k], T if k else 0) for k, s in enumerate(shots)]
 
     cuts = [offsets[k] + T / 2 for k in range(1, len(shots))]
+    bf = st["beat_from"]
+    beat_at = bf if isinstance(bf, int) else next(k for k, s in enumerate(shots) if s.get("card") == bf)
     wav = f"{WORK}/{kind}-music.wav"
-    music.make(wav, total, st["bpm"], kind, start=cuts[0] - T / 2, outro=cuts[-1] - T / 2,
-               whooshes=cuts[1:-1] if kind == "promo" else ())
+    music.make(wav, total, st["bpm"], "tutorial" if kind == "tutorial" else "promo", start=offsets[beat_at],
+               outro=cuts[-1] - T / 2, whooshes={"promo": cuts[1:-1], "facebook": cuts[:-1]}.get(kind, ()))
     norm = f"loudnorm=I={st['loud']}:TP=-1.5:LRA=11"
-    run(["ffmpeg", "-y", "-i", wav, "-af", norm, "-c:a", "aac", "-b:a", "192k", f"{OUT}/kistify-{kind}-music.m4a"])
+    if kind != "facebook":
+        run(["ffmpeg", "-y", "-i", wav, "-af", norm, "-c:a", "aac", "-b:a", "192k", f"{OUT}/kistify-{kind}-music.m4a"])
 
     inputs = []
     for p in parts:
@@ -226,7 +251,8 @@ def build(kind):
     for k in range(1, len(parts)):
         fc.append(f"[{cur}][{k}:v]xfade=transition={move(kind, shots, k)}:duration={T:.4f}:offset={offsets[k]:.4f}[x{k}]")
         cur = f"x{k}"
-    fc.append(f"[{cur}]fade=t=in:st=0:d=0.5,fade=t=out:st={total - 0.8:.3f}:d=0.8,format=yuv420p[v]")
+    # The Facebook video opens on its question, the first frame its thumbnail.
+    fc.append(f"[{cur}]fade=t=in:st=0:d={0.12 if kind == 'facebook' else 0.5},fade=t=out:st={total - 0.8:.3f}:d=0.8,format=yuv420p[v]")
     fc.append(f"[{len(parts)}:a]{norm},afade=t=out:st={total - 1.2:.3f}:d=1.2[a]")
     run(["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}",
          "-c:v", "libx264", "-crf", "19", "-preset", "slow", "-pix_fmt", "yuv420p", "-r", str(FPS),
@@ -239,16 +265,18 @@ def build(kind):
         a = offsets[k] + (T / 2 if k else 0)
         b = offsets[k + 1] + T / 2 if k + 1 < len(shots) else total
         rows.append((a, b, s))
-    with open(f"{OUT}/kistify-{kind}.srt", "w", encoding="utf-8") as f:
-        for n, (a, b, s) in enumerate(rows, 1):
-            f.write(f"{n}\n{stamp(a, True)} --> {stamp(b, True)}\n{s['vo']}\n\n")
+    if kind != "facebook":
+        with open(f"{OUT}/kistify-{kind}.srt", "w", encoding="utf-8") as f:
+            for n, (a, b, s) in enumerate(rows, 1):
+                f.write(f"{n}\n{stamp(a, True)} --> {stamp(b, True)}\n{s['vo']}\n\n")
     print(kind, f"{total:.1f}s,", len(parts), "shots")
     return rows, total
 
 
-frame_png()
 ripple_pngs()
-videos = {k: build(k) for k in ("promo", "tutorial")}
+for k in STYLE:
+    frame_png(k)
+videos = {k: build(k) for k in ("facebook", "promo", "tutorial")}
 
 names = {"promo": "ছোট promo ভিডিও", "tutorial": "পুরো টিউটোরিয়াল"}
 with open(f"{OUT}/kistify-voiceover-script.md", "w", encoding="utf-8") as f:

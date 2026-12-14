@@ -262,5 +262,69 @@ for (const [name, line] of [['intro', 'বন্ধুরা মিলে কি
     <div style="font-size:48px;margin-top:18px;font-weight:700">কিস্তি রাখুন গুছিয়ে</div>
     <div style="font-size:34px;margin-top:26px;opacity:.92">${line}</div></div>`, `card-${name}.png`);
 }
+// The Facebook video: 4:5, a big phone, the line above it, and cards that
+// tell the post's story (the questions, the answer, the three kinds, the close).
+const fb = await browser.newPage({ viewport: { width: 1080, height: 1350 } });
+const fbCss = css.replace('width:1920px;height:1080px', 'width:1080px;height:1350px');
+const fbShot = async (html, file, transparent = false) => {
+  await fb.setContent(`<style>${fbCss}</style>${html}`);
+  await fb.waitForTimeout(150);
+  await fb.screenshot({ path: `${out}/art/${file}`, omitBackground: transparent });
+};
+const FB = { x: 318, y: 340, w: 443, h: 960, r: 50 };
+const brand = 'linear-gradient(160deg,#0f6e5a,#26a69a 55%,#e0b252)';
+const logo = (px) => `<img src="data:image/png;base64,${icon}" style="width:${px}px;height:${px}px;border-radius:${Math.round(px * 0.23)}px;box-shadow:0 14px 40px rgba(0,0,0,.25)">`;
+await fbShot(`<div style="position:absolute;inset:0;background:${brand}"></div>
+  <div style="position:absolute;left:${FB.x - 14}px;top:${FB.y - 14}px;width:${FB.w + 28}px;height:${FB.h + 28}px;border-radius:${FB.r + 14}px;background:#11151a;box-shadow:0 30px 80px rgba(0,0,0,.35)"></div>
+  <div style="position:absolute;left:60px;top:44px;display:flex;align-items:center;gap:16px">${logo(62)}<div style="color:#fff;font-size:40px;font-weight:700">Kistify</div></div>`, 'stage-fb.png');
+await writeFile(`${out}/art/screen-fb.json`, JSON.stringify(FB));
+const tick = `<span style="flex:none;display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;background:#ffd36b;margin-top:6px">
+  <svg width="30" height="30" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#0f4d40" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+for (const [i, s] of timeline.facebook.entries()) {
+  if (s.card) continue;
+  await fbShot(`<div style="position:absolute;left:60px;top:136px;width:960px;display:flex;gap:22px;align-items:flex-start;color:#fff">${tick}
+    <div style="font-size:56px;font-weight:700;line-height:1.22;text-shadow:0 4px 18px rgba(0,0,0,.25)">${s.cap}</div></div>`, `cap-facebook-${i}.png`, true);
+}
+const dark = 'linear-gradient(165deg,#13232b,#1d3a3a 60%,#0f4d40)';
+const center = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;padding:0 70px';
+const house = `<svg width="200" height="200" viewBox="0 0 64 64"><path d="M8 30L32 10l24 20" fill="none" stroke="#ffd36b" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 26v28h34V26" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/><rect x="27" y="38" width="10" height="16" fill="#ffd36b" rx="1.5"/></svg>`;
+const kinds = [
+  ['কিস্তি কালেকশন', 'জমি বা ফ্ল্যাটের মাসিক কিস্তি', `<path d="M8 30L32 12l24 18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 27v25h32V27" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`, '#0f6e5a'],
+  ['সঞ্চয়', 'বন্ধু বা অফিসের সঞ্চয় ফান্ড', `<ellipse cx="32" cy="46" rx="18" ry="6" fill="none" stroke="#fff" stroke-width="4.5"/><ellipse cx="32" cy="34" rx="18" ry="6" fill="none" stroke="#fff" stroke-width="4.5"/><ellipse cx="32" cy="22" rx="18" ry="6" fill="none" stroke="#fff" stroke-width="4.5"/>`, '#c58a14'],
+  ['লটারি সমিতি', 'প্রতি মাসে লটারিতে একজন পুরো টাকা', `<rect x="12" y="12" width="40" height="40" rx="9" fill="none" stroke="#fff" stroke-width="4.5"/><circle cx="23" cy="23" r="4" fill="#fff"/><circle cx="32" cy="32" r="4" fill="#fff"/><circle cx="41" cy="41" r="4" fill="#fff"/>`, '#7a4fd0'],
+];
+for (const s of timeline.facebook.filter((x) => x.card)) {
+  let html;
+  if (s.layout === 'hook') {
+    html = `<div style="${center};background:${dark}">${house}
+      <div style="font-size:86px;font-weight:700;line-height:1.2;margin-top:40px">${s.cap}</div>
+      <div style="font-size:46px;line-height:1.35;margin-top:30px;color:#ffe2a0">${s.sub}</div></div>`;
+  } else if (s.layout === 'question') {
+    html = `<div style="${center};background:${dark}">
+      <div style="font-size:38px;font-weight:700;color:#ffd36b;letter-spacing:1px">মাস শেষে সেই চেনা ঝামেলা</div>
+      <div style="width:210px;height:210px;border-radius:50%;border:8px solid #ffd36b;display:flex;align-items:center;justify-content:center;margin:50px 0 46px;font-size:150px;font-weight:700;color:#ffd36b;line-height:1">?</div>
+      <div style="font-size:84px;font-weight:700;line-height:1.22">${s.cap}</div></div>`;
+  } else if (s.layout === 'reveal') {
+    html = `<div style="${center};background:${brand}">
+      <div style="font-size:56px;font-weight:700">${s.cap}</div>
+      <div style="margin-top:60px">${logo(260)}</div>
+      <div style="font-size:140px;font-weight:700;margin-top:36px;line-height:1">Kistify</div>
+      <div style="font-size:54px;font-weight:700;margin-top:24px">কিস্তি রাখুন গুছিয়ে</div></div>`;
+  } else if (s.layout === 'types') {
+    html = `<div style="${center};background:${brand};gap:34px">
+      <div style="font-size:68px;font-weight:700;margin-bottom:20px">${s.cap}</div>
+      ${kinds.map(([name, sub, svg, col]) => `<div style="width:900px;display:flex;align-items:center;gap:34px;padding:30px 38px;border-radius:34px;background:rgba(255,255,255,.94);color:#16302b;text-align:left;box-shadow:0 18px 40px rgba(0,0,0,.18)">
+        <div style="flex:none;width:120px;height:120px;border-radius:30px;background:${col};display:flex;align-items:center;justify-content:center"><svg width="76" height="76" viewBox="0 0 64 64">${svg}</svg></div>
+        <div><div style="font-size:58px;font-weight:700;line-height:1.15">${name}</div><div style="font-size:36px;color:#4d5f5b;margin-top:6px">${sub}</div></div></div>`).join('')}</div>`;
+  } else {
+    html = `<div style="${center};background:${brand}">
+      <div style="font-size:76px;font-weight:700;line-height:1.25">${s.cap.replace(', ', ',<br>')}</div>
+      <div style="margin-top:70px">${logo(190)}</div>
+      <div style="font-size:110px;font-weight:700;margin-top:28px;line-height:1">Kistify</div>
+      <div style="font-size:48px;font-weight:700;margin-top:18px">কিস্তি রাখুন গুছিয়ে</div>
+      <div style="margin-top:56px;padding:22px 54px;border-radius:60px;background:#ffd36b;color:#173a33;font-size:46px;font-weight:700">ভিডিওটা শেয়ার করুন</div></div>`;
+  }
+  await fbShot(html, `card-${s.card}.png`);
+}
 await browser.close();
 console.log('recorded and drew the art');

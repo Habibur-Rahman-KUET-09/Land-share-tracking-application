@@ -1,6 +1,21 @@
 {
- "_about": "The two videos, shot by shot. scene/from/to name the recording and the marks record.mjs leaves in it; card shots are title cards. cap is the line on screen; badges say whose phone each recording is (tutorial only); vo is what to say over it (the voiceover script is made from these). speed > 1 plays faster.",
+ "_about": "The two videos, shot by shot. scene/from/to name the recording and the marks record.mjs leaves in it; card shots are title cards. cap is the line on screen; badges say whose phone each recording is (tutorial only); vo is what to say over it (the voiceover script is made from these). speed > 1 plays faster. The facebook video (4:5, made to be watched with the sound off) has no voiceover: hold is how long a shot stays at least, and its cards are drawn by layout.",
  "badges": {"newcomer": "তানিয়ার ফোন · নতুন ব্যবহারকারী", "creator": "রহিমের ফোন · গ্রুপের প্রধান", "member": "নাসরিনের ফোন · সদস্য", "collector": "সালমার ফোন · কালেক্টর", "admin": "করিমের ফোন · অ্যাডমিন", "savings": "করিমের ফোন · সঞ্চয় গ্রুপ", "lottery": "সালমার ফোন · সমিতির প্রধান"},
+ "facebook": [
+  {"card": "fb-hook", "layout": "hook", "cap": "বন্ধুরা মিলে কিস্তিতে জমি কিনছেন?", "sub": "নাকি সঞ্চয় গ্রুপ বা মহল্লার সমিতি চালান?", "hold": 2.6},
+  {"card": "fb-q1", "layout": "question", "cap": "কে টাকা দিল, কে এখনো দেয়নি?", "hold": 1.6},
+  {"card": "fb-q2", "layout": "question", "cap": "বিল্ডারকে কত গেল?", "hold": 1.4},
+  {"card": "fb-q3", "layout": "question", "cap": "খাতার হিসাবে ভুল হলো না তো?", "hold": 1.6},
+  {"card": "fb-reveal", "layout": "reveal", "cap": "সব হিসাব এখন এক অ্যাপে", "hold": 2.6},
+  {"scene": "creator", "from": "dashboard", "to": "members", "speed": 2.4, "cap": "এক নজরে দেখুন কে কত দিল, কত কিস্তি বাকি", "hold": 3},
+  {"scene": "member", "from": "form", "to": "submitted", "speed": 1.8, "cap": "সদস্য নিজের কিস্তি নিজেই জমা দেন", "hold": 3},
+  {"scene": "collector", "from": "pending", "to": "approved", "speed": 2.0, "cap": "অন্য একজন যাচাই করে অনুমোদন দেন, তাই গরমিল নেই", "hold": 3},
+  {"scene": "collector", "from": "builder", "to": "transparency", "speed": 2.8, "cap": "বিল্ডার বা ব্যাংকে দেওয়া প্রতিটা টাকার রেকর্ড", "hold": 3},
+  {"scene": "admin", "from": "reports", "to": "end", "speed": 3.5, "cap": "PDF, Excel রিপোর্ট আর কাজের পুরো লগ", "hold": 3},
+  {"scene": "lottery", "from": "dialog", "to": "end", "speed": 2.6, "cap": "সমিতির লটারি এক চাপে, নিরপেক্ষভাবে", "hold": 3},
+  {"card": "fb-types", "layout": "types", "cap": "তিন ধরনের গ্রুপ, এক অ্যাপে", "hold": 3.2},
+  {"card": "fb-close", "layout": "close", "cap": "টাকার হিসাব যখন স্বচ্ছ, সম্পর্কও থাকে নিশ্চিন্ত", "hold": 3.6}
+ ],
  "tutorial": [
   {"card": "intro", "cap": "Kistify · কিস্তি রাখুন গুছিয়ে", "vo": "বন্ধুরা মিলে কিস্তিতে জমি কিনছেন, বা সমিতি চালান? কে কত দিল, বিল্ডারকে কত গেল, সব হিসাব রাখুন Kistify-তে। চলুন দেখি কীভাবে।"},
   {"scene": "newcomer", "from": "login", "to": "home", "speed": 1.3, "cap": "ইমেইল, ফোন বা Google দিয়ে লগইন", "vo": "প্রথমে ইমেইল, ফোন নম্বর বা Google অ্যাকাউন্ট দিয়ে লগইন করুন।"},
