@@ -9,8 +9,9 @@ sliding in beside it and, in the tutorial, whose phone it is. Shots are cut
 on the music's beat and joined with transitions (a soft wipe when the
 recording changes, a dissolve within one). The music is made by music.py.
 Out: kistify-{promo,tutorial}.mp4, their .srt, the music on its own (.m4a),
-kistify-voiceover-script.md, and kistify-facebook.mp4 (4:5, text-led, for
-the feed, where most watch with the sound off).
+kistify-voiceover-script.md, kistify-facebook.mp4 (4:5, text-led, for the
+feed, where most watch with the sound off) and kistify-reels.mp4 (the same
+in 9:16).
 """
 import json
 import math
@@ -42,7 +43,14 @@ STYLE = {
     # then the features on the beat; the beat starts with the answer.
     "facebook": dict(bpm=120, beats=1, zoom=True, badges=False, loud=-16, size=(1080, 1350), stage="stage-fb",
                      beat_from="fb-reveal", moves=["smoothleft", "zoomin", "smoothup", "smoothright", "radial"]),
+    # The same story in 9:16 for Reels and stories.
+    "reels": dict(bpm=120, beats=1, zoom=True, badges=False, loud=-16, size=(1080, 1920), stage="stage-reels",
+                  beat_from="fb-reveal", shots="facebook", card_tag="reels-",
+                  moves=["smoothleft", "zoomin", "smoothup", "smoothright", "radial"]),
 }
+
+
+PORTRAIT = ("facebook", "reels")
 
 
 def run(args):
@@ -53,7 +61,8 @@ def run(args):
 
 def screen(kind):
     """Where the phone's screen sits on that video's stage."""
-    return json.load(open(f"{OUT}/art/{'screen-fb' if kind == 'facebook' else 'screen'}.json"))
+    name = {"facebook": "screen-fb", "reels": "screen-reels"}.get(kind, "screen")
+    return json.load(open(f"{OUT}/art/{name}.json"))
 
 
 def frame_png(kind):
@@ -131,7 +140,7 @@ def shot(kind, i, s, length, T):
     out = f"{WORK}/{kind}-{i:02d}.mp4"
     n = int(round(length * FPS))
     if s.get("card"):
-        run(["ffmpeg", "-y", "-i", f"{OUT}/art/card-{s['card']}.png",
+        run(["ffmpeg", "-y", "-i", f"{OUT}/art/card-{st.get('card_tag', '')}{s['card']}.png",
              "-vf", f"scale={2 * W}:{2 * H},zoompan=z='1+0.06*on/{n}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={n}:s={W}x{H}:fps={FPS},format=yuv420p",
              "-frames:v", str(n), "-c:v", "libx264", "-crf", "17", out])
         return out
@@ -190,7 +199,7 @@ def bn(s):
 def move(kind, shots, k):
     """The transition into shot k."""
     prev, cur = shots[k - 1], shots[k]
-    if kind == "facebook":
+    if kind in PORTRAIT:
         if cur.get("layout") == "question":
             return "slideup"
         if cur.get("layout") == "reveal":
@@ -213,7 +222,7 @@ def build(kind):
     st = STYLE[kind]
     beat = 60 / st["bpm"]
     T = beat * st["beats"]
-    shots = TL[kind]
+    shots = TL[st.get("shots", kind)]
     # How long each shot stays fully on screen: what the clip and the words
     # need, rounded up to whole beats so every cut lands on one.
     need = []
@@ -238,9 +247,9 @@ def build(kind):
     beat_at = bf if isinstance(bf, int) else next(k for k, s in enumerate(shots) if s.get("card") == bf)
     wav = f"{WORK}/{kind}-music.wav"
     music.make(wav, total, st["bpm"], "tutorial" if kind == "tutorial" else "promo", start=offsets[beat_at],
-               outro=cuts[-1] - T / 2, whooshes={"promo": cuts[1:-1], "facebook": cuts[:-1]}.get(kind, ()))
+               outro=cuts[-1] - T / 2, whooshes=cuts[1:-1] if kind == "promo" else cuts[:-1] if kind in PORTRAIT else ())
     norm = f"loudnorm=I={st['loud']}:TP=-1.5:LRA=11"
-    if kind != "facebook":
+    if kind not in PORTRAIT:
         run(["ffmpeg", "-y", "-i", wav, "-af", norm, "-c:a", "aac", "-b:a", "192k", f"{OUT}/kistify-{kind}-music.m4a"])
 
     inputs = []
@@ -251,8 +260,8 @@ def build(kind):
     for k in range(1, len(parts)):
         fc.append(f"[{cur}][{k}:v]xfade=transition={move(kind, shots, k)}:duration={T:.4f}:offset={offsets[k]:.4f}[x{k}]")
         cur = f"x{k}"
-    # The Facebook video opens on its question, the first frame its thumbnail.
-    fc.append(f"[{cur}]fade=t=in:st=0:d={0.12 if kind == 'facebook' else 0.5},fade=t=out:st={total - 0.8:.3f}:d=0.8,format=yuv420p[v]")
+    # The social videos open on their question, the first frame its thumbnail.
+    fc.append(f"[{cur}]fade=t=in:st=0:d={0.12 if kind in PORTRAIT else 0.5},fade=t=out:st={total - 0.8:.3f}:d=0.8,format=yuv420p[v]")
     fc.append(f"[{len(parts)}:a]{norm},afade=t=out:st={total - 1.2:.3f}:d=1.2[a]")
     run(["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}",
          "-c:v", "libx264", "-crf", "19", "-preset", "slow", "-pix_fmt", "yuv420p", "-r", str(FPS),
@@ -265,7 +274,7 @@ def build(kind):
         a = offsets[k] + (T / 2 if k else 0)
         b = offsets[k + 1] + T / 2 if k + 1 < len(shots) else total
         rows.append((a, b, s))
-    if kind != "facebook":
+    if kind not in PORTRAIT:
         with open(f"{OUT}/kistify-{kind}.srt", "w", encoding="utf-8") as f:
             for n, (a, b, s) in enumerate(rows, 1):
                 f.write(f"{n}\n{stamp(a, True)} --> {stamp(b, True)}\n{s['vo']}\n\n")
@@ -276,7 +285,7 @@ def build(kind):
 ripple_pngs()
 for k in STYLE:
     frame_png(k)
-videos = {k: build(k) for k in ("facebook", "promo", "tutorial")}
+videos = {k: build(k) for k in ("facebook", "reels", "promo", "tutorial")}
 
 names = {"promo": "ছোট promo ভিডিও", "tutorial": "পুরো টিউটোরিয়াল"}
 with open(f"{OUT}/kistify-voiceover-script.md", "w", encoding="utf-8") as f:
